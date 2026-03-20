@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood Chart Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .chart-row { 
+            margin-bottom: 2rem; 
+            background: white; 
+            border-radius: 0.75rem; 
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); 
+            padding: 1.5rem; 
+            border: 1px solid #e5e7eb;
+            min-width: 800px; 
+        }
+
+        #sidebarSection {
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        @media (max-width: 768px) {
+            #sidebarSection.hidden-mobile {
+                transform: translateX(-100%);
+                position: absolute;
+                z-index: 50;
+            }
+            #sidebarSection.visible-mobile {
+                transform: translateX(0);
+                position: absolute;
+                z-index: 50;
+                height: 100%;
+            }
+        }
+
+        /* Tutorial Overlay */
+        #tutorialOverlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(2px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        @media print {
+            @page { size: A4 landscape; margin: 10mm; }
+            body { background: white !important; overflow: visible !important; height: auto !important; }
+            aside, header, #downloadBtn, #updateTimelineBtn, .no-print, #mobileMenuBtn, #tutorialOverlay { display: none !important; }
+            main { padding: 0 !important; margin: 0 !important; overflow: visible !important; background: white !important; width: 100% !important; }
+            .chart-row { break-inside: avoid; box-shadow: none !important; border: 1px solid #ddd !important; margin-bottom: 20px !important; padding: 10px !important; width: 100% !important; min-width: auto !important; }
+            canvas { max-width: 100% !important; height: auto !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen overflow-hidden">
+
+<!-- TUTORIAL OVERLAY -->
+<div id="tutorialOverlay">
+    <div id="tutorialContent" class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 relative transform transition-all scale-95 opacity-0">
+        <div id="tutorialStep1">
+            <div class="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mb-6 mx-auto">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/></svg>
+            </div>
+            <h2 class="text-2xl font-black text-center text-gray-800 mb-4">Welcome to MoodChart</h2>
+            <p class="text-gray-600 text-center leading-relaxed mb-8">This application is a professional visualization tool designed for psychiatrists to track their patients' <b>Bipolar Mood</b> course.</p>
+            <button onclick="nextStep(2)" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-700 transition">Continue</button>
+        </div>
+        <div id="tutorialStep2" class="hidden">
+            <h3 class="text-xl font-black text-gray-800 mb-4">How to Use?</h3>
+            <ul class="space-y-4 mb-8">
+                <li class="flex items-start gap-3">
+                    <div class="bg-blue-600 text-white rounded-full w-5 h-5 flex-shrink-0 flex items-center justify-center text-[10px] mt-1">1</div>
+                    <p class="text-sm text-gray-600"><b>Episodes:</b> Add manic or depressive periods and plot them on the chart.</p>
+                </li>
+                <li class="flex items-start gap-3">
+                    <div class="bg-blue-600 text-white rounded-full w-5 h-5 flex-shrink-0 flex items-center justify-center text-[10px] mt-1">2</div>
+                    <p class="text-sm text-gray-600"><b>Medications:</b> Record medications and dose changes as periods.</p>
+                </li>
+                <li class="flex items-start gap-3">
+                    <div class="bg-blue-600 text-white rounded-full w-5 h-5 flex-shrink-0 flex items-center justify-center text-[10px] mt-1">3</div>
+                    <p class="text-sm text-gray-600"><b>Events:</b> Add significant life events as stressors to the chart.</p>
+                </li>
+            </ul>
+            <button onclick="closeTutorial()" class="w-full bg-gray-800 text-white font-bold py-3 rounded-xl hover:bg-black transition">Got it, Let's Start!</button>
+        </div>
+    </div>
+</div>
+
+<div id="app" class="flex flex-col h-full relative">
+    <!-- HEADER -->
+    <header class="bg-white border-b border-gray-200 px-3 py-2 md:p-4 flex items-center justify-between shadow-sm z-20 no-print">
+        <div class="flex items-center gap-2 md:gap-4 flex-1">
+            <!-- Mobile Menu Button -->
+            <button id="mobileMenuBtn" class="md:hidden p-2 text-gray-600 hover:bg-gray-100 rounded-lg shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+            </button>
+            
+            <!-- Beyin Logosu -->
+            <div class="flex items-center gap-2 shrink-0 cursor-pointer" onclick="showTutorial()">
+                <div class="bg-blue-600 p-1.5 rounded-lg shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/>
+                        <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/>
+                    </svg>
+                </div>
+                <h1 class="hidden sm:block text-lg font-black text-gray-800 tracking-tighter">MOOD<span class="text-blue-600">CHART</span></h1>
+            </div>
+
+            <!-- Inline Date Picker -->
+            <div class="flex items-center gap-1 bg-gray-100 px-2 py-1.5 rounded-lg border border-gray-200">
+                <input type="number" id="startYear" class="bg-transparent border-none outline-none font-bold text-blue-700 w-12 md:w-14 text-xs text-center" min="1900" max="2100">
+                <span class="text-gray-400 font-bold">-</span>
+                <input type="number" id="endYear" class="bg-transparent border-none outline-none font-bold text-blue-700 w-12 md:w-14 text-xs text-center" min="1900" max="2100">
+                <button id="updateTimelineBtn" class="ml-1 bg-blue-600 text-white p-1 rounded hover:bg-blue-700 transition shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Language Dropdown -->
+        <div class="relative shrink-0 mr-2" id="langDropdownWrapper">
+            <button id="langDropdownBtn" onclick="toggleLangDropdown()" class="flex items-center gap-1.5 bg-gray-100 border border-gray-200 px-2.5 py-1.5 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-200 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span id="langDropdownLabel">EN</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="langDropdownMenu" class="hidden absolute right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 overflow-y-auto min-w-[150px] max-h-72">
+                <button onclick="setLang('en')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="en"><span class="w-5 text-center">🇬🇧</span> English</button>
+                <button onclick="setLang('tr')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="tr"><span class="w-5 text-center">🇹🇷</span> Türkçe</button>
+                <button onclick="setLang('de')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="de"><span class="w-5 text-center">🇩🇪</span> Deutsch</button>
+                <button onclick="setLang('fr')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="fr"><span class="w-5 text-center">🇫🇷</span> Français</button>
+                <button onclick="setLang('es')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="es"><span class="w-5 text-center">🇪🇸</span> Español</button>
+                <button onclick="setLang('it')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="it"><span class="w-5 text-center">🇮🇹</span> Italiano</button>
+                <button onclick="setLang('pt')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="pt"><span class="w-5 text-center">🇧🇷</span> Português</button>
+                <button onclick="setLang('ru')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="ru"><span class="w-5 text-center">🇷🇺</span> Русский</button>
+                <button onclick="setLang('ar')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="ar"><span class="w-5 text-center">🇸🇦</span> العربية</button>
+                <button onclick="setLang('zh')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="zh"><span class="w-5 text-center">🇨🇳</span> 中文</button>
+                <button onclick="setLang('ja')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="ja"><span class="w-5 text-center">🇯🇵</span> 日本語</button>
+                <button onclick="setLang('ko')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="ko"><span class="w-5 text-center">🇰🇷</span> 한국어</button>
+                <button onclick="setLang('hi')"  class="lang-option w-full text-left px-3 py-2 text-xs font-bold hover:bg-blue-50 hover:text-blue-600 transition-all flex items-center gap-2" data-lang="hi"><span class="w-5 text-center">🇮🇳</span> हिन्दी</button>
+            </div>
+        </div>
+
+        <button id="downloadBtn" class="flex items-center gap-2 bg-gray-800 text-white px-3 py-2 rounded-lg hover:bg-black transition font-bold shadow-md text-xs shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="saveBtnLabel" class="hidden xs:inline">SAVE</span>
+        </button>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        <!-- SIDEBAR -->
+        <aside id="sidebarSection" class="hidden-mobile w-72 md:w-96 bg-white border-r border-gray-200 flex flex-col shadow-lg z-30 overflow-hidden no-print h-full">
+            <div class="p-4 border-b md:hidden flex justify-between items-center bg-gray-50">
+                <span class="font-bold text-xs text-gray-500 uppercase tracking-widest">Data Management</span>
+                <button id="closeSidebarBtn" class="text-gray-400 p-2 hover:bg-gray-200 rounded-full transition">✕</button>
+            </div>
+            <nav id="tabsSection" class="flex border-b border-gray-200 overflow-x-auto no-scrollbar bg-white">
+                <button onclick="switchTab('episodes')" id="tab-episodes" class="flex-1 py-3 px-2 text-[10px] font-bold border-b-4 border-blue-600 text-blue-600 bg-blue-50 transition-all uppercase">Episodes</button>
+                <button onclick="switchTab('medications')" id="tab-medications" class="flex-1 py-3 px-2 text-[10px] font-bold border-b-4 border-transparent text-gray-400 hover:bg-gray-50 transition-all uppercase">Medications</button>
+                <button onclick="switchTab('events')" id="tab-events" class="flex-1 py-3 px-2 text-[10px] font-bold border-b-4 border-transparent text-gray-400 hover:bg-gray-50 transition-all uppercase">Events</button>
+                <button onclick="switchTab('profile')" id="tab-profile" class="flex-1 py-3 px-2 text-[10px] font-bold border-b-4 border-transparent text-gray-400 hover:bg-gray-50 transition-all uppercase">Profile</button>
+            </nav>
+
+            <div id="listContainer" class="flex-1 overflow-y-auto p-4 bg-gray-50 no-scrollbar">
+            </div>
+        </aside>
+
+        <!-- MAIN VIEW -->
+        <main id="mainView" class="flex-1 bg-gray-200 overflow-auto p-3 md:p-8">
+            <div id="chartsContainer" class="flex flex-col gap-6 w-full max-w-6xl mx-auto">
+                <!-- Charts -->
+            </div>
+            <div class="w-full max-w-6xl mx-auto mt-4 pb-4 flex justify-end no-print">
+                <span class="text-[10px] text-gray-400">Feedback &amp; bug reports: <a href="mailto:support@moodchart.co" class="hover:text-gray-600 transition-colors underline underline-offset-2">support@moodchart.co</a></span>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    // --- i18n STRINGS ---
+    const i18n = {
+        en: {
+            langLabel: 'EN',
+            months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+            ageSuffix: 'y/o',
+            saveBtn: 'SAVE',
+            dataManagement: 'Data Management',
+            tabEpisodes: 'Episodes',
+            tabMedications: 'Medications',
+            tabEvents: 'Events',
+            tabProfile: 'Profile',
+            tutorialTitle: 'Welcome to MoodChart',
+            tutorialDesc: "This application is a professional visualization tool designed for psychiatrists to track their patients' <b>Bipolar Mood</b> course.",
+            tutorialContinue: 'Continue',
+            tutorialHowTo: 'How to Use?',
+            tutorialStep1: '<b>Episodes:</b> Add manic or depressive periods and plot them on the chart.',
+            tutorialStep2: '<b>Medications:</b> Record medications and dose changes as periods.',
+            tutorialStep3: '<b>Events:</b> Add significant life events as stressors to the chart.',
+            tutorialStart: "Got it, Let's Start!",
+            profileTitle: 'Patient Information',
+            labelName: 'Full Name',
+            labelAge: 'Age',
+            labelGender: 'Gender',
+            profileNote: "<b>Note:</b> The information in this section appears as a header in the chart output. Please fill in the patient's full name to facilitate tracking.",
+            addBtn: '+ ADD',
+            emptyEpisodes: 'No episodes added yet. Use the button above to add manic or depressive periods.',
+            emptyMedications: 'No medication records found. Add medications and doses from the treatment process to track them.',
+            emptyEvents: 'No stressors or events added. Add significant life events to observe their impact.',
+            episodeManic: 'Manic',
+            episodeHypomanic: 'Hypomanic',
+            episodeMixed: 'Mixed',
+            episodeMinorDep: 'Minor Depressive',
+            episodeDepressive: 'Depressive',
+            psychoticFeature: 'Psychotic Feature',
+            periodLabel: 'Period',
+            dosePlaceholder: 'Dose (e.g. 100mg)',
+            addPeriodBtn: '+ Add New Period',
+            newMedName: 'New Medication',
+            newEventDesc: 'New Event',
+            downloadName: 'patient',
+        },
+        tr: {
+            langLabel: 'TR',
+            months: ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'],
+            ageSuffix: 'Yaş',
+            saveBtn: 'KAYDET',
+            dataManagement: 'Veri Yönetimi',
+            tabEpisodes: 'Ataklar',
+            tabMedications: 'İlaçlar',
+            tabEvents: 'Olaylar',
+            tabProfile: 'Profil',
+            tutorialTitle: "MoodChart'a Hoş Geldiniz",
+            tutorialDesc: "Bu uygulama, psikiyatristlerin hastalarının <b>Bipolar Duygudurum</b> seyrini takip etmeleri için tasarlanmış profesyonel bir görselleştirme aracıdır.",
+            tutorialContinue: 'Devam Et',
+            tutorialHowTo: 'Nasıl Kullanılır?',
+            tutorialStep1: '<b>Ataklar:</b> Manik veya depresif dönemleri ekleyerek grafik üzerine işleyin.',
+            tutorialStep2: '<b>İlaçlar:</b> Kullanılan ilaçları ve doz değişikliklerini dönemler halinde kaydedin.',
+            tutorialStep3: '<b>Olaylar:</b> Önemli yaşam olaylarını stresör olarak haritaya ekleyin.',
+            tutorialStart: 'Anladım, Başlayalım!',
+            profileTitle: 'Hasta Bilgileri',
+            labelName: 'Ad Soyad',
+            labelAge: 'Yaş',
+            labelGender: 'Cinsiyet',
+            profileNote: '<b>Bilgi:</b> Bu bölümdeki bilgiler grafik çıktısında başlık olarak görünür. Hastanızın takibini kolaylaştırmak için ad-soyad bilgilerini eksiksiz giriniz.',
+            addBtn: '+ EKLE',
+            emptyEpisodes: 'Henüz atak girilmedi. Manik veya depresif dönemleri eklemek için yukarıdaki butonu kullanın.',
+            emptyMedications: 'İlaç kaydı bulunamadı. Tedavi sürecindeki ilaçları ve dozlarını ekleyerek takip edin.',
+            emptyEvents: 'Herhangi bir stresör veya olay eklenmedi. Önemli yaşam olaylarını ekleyerek etkisini gözlemleyin.',
+            episodeManic: 'Manik',
+            episodeHypomanic: 'Hipomanik',
+            episodeMixed: 'Karma',
+            episodeMinorDep: 'Minör Depresif',
+            episodeDepressive: 'Depresif',
+            psychoticFeature: 'Psikotik Özellik',
+            periodLabel: 'Dönem',
+            dosePlaceholder: 'Doz (örn: 100mg)',
+            addPeriodBtn: '+ Yeni Dönem Ekle',
+            newMedName: 'Yeni İlaç',
+            newEventDesc: 'Yeni Olay',
+            downloadName: 'hasta',
+        },
+        de: {
+            langLabel: 'DE',
+            months: ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'],
+            ageSuffix: 'J.',
+            saveBtn: 'SPEICHERN',
+            dataManagement: 'Datenverwaltung',
+            tabEpisodes: 'Episoden',
+            tabMedications: 'Medikamente',
+            tabEvents: 'Ereignisse',
+            tabProfile: 'Profil',
+            tutorialTitle: 'Willkommen bei MoodChart',
+            tutorialDesc: 'Diese Anwendung ist ein professionelles Visualisierungstool für Psychiater, um den <b>Bipolaren Stimmungs</b>verlauf ihrer Patienten zu verfolgen.',
+            tutorialContinue: 'Weiter',
+            tutorialHowTo: 'Wie benutze ich es?',
+            tutorialStep1: '<b>Episoden:</b> Fügen Sie manische oder depressive Phasen hinzu und tragen Sie sie in das Diagramm ein.',
+            tutorialStep2: '<b>Medikamente:</b> Erfassen Sie Medikamente und Dosisänderungen als Zeiträume.',
+            tutorialStep3: '<b>Ereignisse:</b> Fügen Sie wichtige Lebensereignisse als Stressoren in das Diagramm ein.',
+            tutorialStart: 'Verstanden, los geht\'s!',
+            profileTitle: 'Patienteninformation',
+            labelName: 'Vollständiger Name',
+            labelAge: 'Alter',
+            labelGender: 'Geschlecht',
+            profileNote: '<b>Hinweis:</b> Die Informationen in diesem Abschnitt erscheinen als Überschrift in der Diagrammausgabe. Bitte geben Sie den vollständigen Namen des Patienten ein.',
+            addBtn: '+ HINZUFÜGEN',
+            emptyEpisodes: 'Noch keine Episoden eingetragen. Verwenden Sie die Schaltfläche oben, um manische oder depressive Phasen hinzuzufügen.',
+            emptyMedications: 'Keine Medikamenteneinträge gefunden. Fügen Sie Medikamente und Dosen aus dem Behandlungsprozess hinzu.',
+            emptyEvents: 'Keine Stressoren oder Ereignisse hinzugefügt. Fügen Sie wichtige Lebensereignisse hinzu, um deren Auswirkung zu beobachten.',
+            episodeManic: 'Manisch',
+            episodeHypomanic: 'Hypomanisch',
+            episodeMixed: 'Gemischt',
+            episodeMinorDep: 'Leicht Depressiv',
+            episodeDepressive: 'Depressiv',
+            psychoticFeature: 'Psychotisches Merkmal',
+            periodLabel: 'Zeitraum',
+            dosePlaceholder: 'Dosis (z.B. 100mg)',
+            addPeriodBtn: '+ Neuen Zeitraum hinzufügen',
+            newMedName: 'Neues Medikament',
+            newEventDesc: 'Neues Ereignis',
+            downloadName: 'patient',
+        },
+        fr: {
+            langLabel: 'FR',
+            months: ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'],
+            ageSuffix: 'ans',
+            saveBtn: 'ENREGISTRER',
+            dataManagement: 'Gestion des données',
+            tabEpisodes: 'Épisodes',
+            tabMedications: 'Médicaments',
+            tabEvents: 'Événements',
+            tabProfile: 'Profil',
+            tutorialTitle: 'Bienvenue sur MoodChart',
+            tutorialDesc: "Cette application est un outil de visualisation professionnel conçu pour les psychiatres afin de suivre l'évolution de l'<b>humeur bipolaire</b> de leurs patients.",
+            tutorialContinue: 'Continuer',
+            tutorialHowTo: 'Comment l\'utiliser ?',
+            tutorialStep1: '<b>Épisodes :</b> Ajoutez des périodes maniaques ou dépressives et tracez-les sur le graphique.',
+            tutorialStep2: '<b>Médicaments :</b> Enregistrez les médicaments et les changements de dose sous forme de périodes.',
+            tutorialStep3: '<b>Événements :</b> Ajoutez des événements de vie importants comme facteurs de stress sur le graphique.',
+            tutorialStart: 'Compris, commençons !',
+            profileTitle: 'Informations du patient',
+            labelName: 'Nom complet',
+            labelAge: 'Âge',
+            labelGender: 'Sexe',
+            profileNote: "<b>Remarque :</b> Les informations de cette section apparaissent comme en-tête dans la sortie du graphique. Veuillez renseigner le nom complet du patient.",
+            addBtn: '+ AJOUTER',
+            emptyEpisodes: "Aucun épisode ajouté. Utilisez le bouton ci-dessus pour ajouter des périodes maniaques ou dépressives.",
+            emptyMedications: 'Aucun médicament enregistré. Ajoutez les médicaments et doses du traitement pour les suivre.',
+            emptyEvents: "Aucun facteur de stress ou événement ajouté. Ajoutez des événements de vie importants pour observer leur impact.",
+            episodeManic: 'Maniaque',
+            episodeHypomanic: 'Hypomaniaque',
+            episodeMixed: 'Mixte',
+            episodeMinorDep: 'Dépression mineure',
+            episodeDepressive: 'Dépressif',
+            psychoticFeature: 'Caractéristique psychotique',
+            periodLabel: 'Période',
+            dosePlaceholder: 'Dose (ex. 100mg)',
+            addPeriodBtn: '+ Ajouter une nouvelle période',
+            newMedName: 'Nouveau médicament',
+            newEventDesc: 'Nouvel événement',
+            downloadName: 'patient',
+        },
+        es: {
+            langLabel: 'ES',
+            months: ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+            ageSuffix: 'años',
+            saveBtn: 'GUARDAR',
+            dataManagement: 'Gestión de datos',
+            tabEpisodes: 'Episodios',
+            tabMedications: 'Medicamentos',
+            tabEvents: 'Eventos',
+            tabProfile: 'Perfil',
+            tutorialTitle: 'Bienvenido a MoodChart',
+            tutorialDesc: 'Esta aplicación es una herramienta de visualización profesional diseñada para psiquiatras para seguir el curso del <b>estado de ánimo bipolar</b> de sus pacientes.',
+            tutorialContinue: 'Continuar',
+            tutorialHowTo: '¿Cómo usarlo?',
+            tutorialStep1: '<b>Episodios:</b> Agregue períodos maníacos o depresivos y trácelos en el gráfico.',
+            tutorialStep2: '<b>Medicamentos:</b> Registre medicamentos y cambios de dosis como períodos.',
+            tutorialStep3: '<b>Eventos:</b> Agregue eventos de vida importantes como factores de estrés al gráfico.',
+            tutorialStart: '¡Entendido, comencemos!',
+            profileTitle: 'Información del paciente',
+            labelName: 'Nombre completo',
+            labelAge: 'Edad',
+            labelGender: 'Género',
+            profileNote: '<b>Nota:</b> La información de esta sección aparece como encabezado en la salida del gráfico. Por favor, complete el nombre completo del paciente.',
+            addBtn: '+ AGREGAR',
+            emptyEpisodes: 'No se han agregado episodios. Use el botón de arriba para agregar períodos maníacos o depresivos.',
+            emptyMedications: 'No se encontraron registros de medicamentos. Agregue medicamentos y dosis del proceso de tratamiento.',
+            emptyEvents: 'No se han agregado factores de estrés o eventos. Agregue eventos de vida importantes para observar su impacto.',
+            episodeManic: 'Maníaco',
+            episodeHypomanic: 'Hipomaníaco',
+            episodeMixed: 'Mixto',
+            episodeMinorDep: 'Depresión menor',
+            episodeDepressive: 'Depresivo',
+            psychoticFeature: 'Característica psicótica',
+            periodLabel: 'Período',
+            dosePlaceholder: 'Dosis (ej. 100mg)',
+            addPeriodBtn: '+ Agregar nuevo período',
+            newMedName: 'Nuevo medicamento',
+            newEventDesc: 'Nuevo evento',
+            downloadName: 'paciente',
+        },
+        hi: {
+            langLabel: 'HI',
+            months: ['जन','फर','मार','अप्र','मई','जून','जुल','अग','सित','अक्त','नव','दिस'],
+            ageSuffix: 'वर्ष',
+            saveBtn: 'सहेजें',
+            dataManagement: 'डेटा प्रबंधन',
+            tabEpisodes: 'एपिसोड',
+            tabMedications: 'दवाएँ',
+            tabEvents: 'घटनाएँ',
+            tabProfile: 'प्रोफ़ाइल',
+            tutorialTitle: 'MoodChart में आपका स्वागत है',
+            tutorialDesc: 'यह एप्लिकेशन मनोचिकित्सकों के लिए एक पेशेवर विज़ुअलाइज़ेशन टूल है जो उनके रोगियों के <b>द्विध्रुवी मनोदशा</b> के पाठ्यक्रम को ट्रैक करने के लिए बनाया गया है।',
+            tutorialContinue: 'जारी रखें',
+            tutorialHowTo: 'इसका उपयोग कैसे करें?',
+            tutorialStep1: '<b>एपिसोड:</b> मैनिक या अवसादग्रस्त अवधियाँ जोड़ें और उन्हें चार्ट पर दर्शाएँ।',
+            tutorialStep2: '<b>दवाएँ:</b> दवाओं और खुराक परिवर्तनों को अवधियों के रूप में दर्ज करें।',
+            tutorialStep3: '<b>घटनाएँ:</b> महत्वपूर्ण जीवन की घटनाओं को तनाव कारकों के रूप में चार्ट में जोड़ें।',
+            tutorialStart: 'समझ गया, शुरू करें!',
+            profileTitle: 'रोगी की जानकारी',
+            labelName: 'पूरा नाम',
+            labelAge: 'आयु',
+            labelGender: 'लिंग',
+            profileNote: '<b>नोट:</b> इस अनुभाग की जानकारी चार्ट आउटपुट में शीर्षक के रूप में दिखाई देती है। ट्रैकिंग को आसान बनाने के लिए रोगी का पूरा नाम भरें।',
+            addBtn: '+ जोड़ें',
+            emptyEpisodes: 'अभी तक कोई एपिसोड नहीं जोड़ा गया। मैनिक या अवसादग्रस्त अवधियाँ जोड़ने के लिए ऊपर के बटन का उपयोग करें।',
+            emptyMedications: 'कोई दवा रिकॉर्ड नहीं मिला। उपचार प्रक्रिया से दवाएँ और खुराक जोड़ें।',
+            emptyEvents: 'कोई तनाव कारक या घटना नहीं जोड़ी गई। प्रभाव देखने के लिए महत्वपूर्ण जीवन घटनाएँ जोड़ें।',
+            episodeManic: 'उन्माद',
+            episodeHypomanic: 'हाइपोमेनिक',
+            episodeMixed: 'मिश्रित',
+            episodeMinorDep: 'हल्का अवसाद',
+            episodeDepressive: 'अवसादग्रस्त',
+            psychoticFeature: 'मनोवैज्ञानिक विशेषता',
+            periodLabel: 'अवधि',
+            dosePlaceholder: 'खुराक (जैसे 100mg)',
+            addPeriodBtn: '+ नई अवधि जोड़ें',
+            newMedName: 'नई दवा',
+            newEventDesc: 'नई घटना',
+            downloadName: 'patient',
+        },
+        zh: {
+            langLabel: '中文',
+            months: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+            ageSuffix: '岁',
+            saveBtn: '保存',
+            dataManagement: '数据管理',
+            tabEpisodes: '发作',
+            tabMedications: '药物',
+            tabEvents: '事件',
+            tabProfile: '档案',
+            tutorialTitle: '欢迎使用 MoodChart',
+            tutorialDesc: '本应用是专为精神科医生设计的专业可视化工具，用于追踪患者的<b>双相情感障碍</b>病程。',
+            tutorialContinue: '继续',
+            tutorialHowTo: '如何使用？',
+            tutorialStep1: '<b>发作：</b>添加躁狂或抑郁期并在图表上标注。',
+            tutorialStep2: '<b>药物：</b>以时间段形式记录药物及剂量变化。',
+            tutorialStep3: '<b>事件：</b>将重要生活事件作为应激源添加到图表。',
+            tutorialStart: '明白了，开始吧！',
+            profileTitle: '患者信息',
+            labelName: '姓名',
+            labelAge: '年龄',
+            labelGender: '性别',
+            profileNote: '<b>说明：</b>此部分信息将作为图表输出的标题显示。请填写患者全名以便追踪。',
+            addBtn: '+ 添加',
+            emptyEpisodes: '尚未添加任何发作记录。请使用上方按钮添加躁狂或抑郁期。',
+            emptyMedications: '未找到药物记录。请添加治疗过程中的药物及剂量。',
+            emptyEvents: '尚未添加任何应激源或事件。请添加重要生活事件以观察其影响。',
+            episodeManic: '躁狂',
+            episodeHypomanic: '轻躁狂',
+            episodeMixed: '混合',
+            episodeMinorDep: '轻度抑郁',
+            episodeDepressive: '抑郁',
+            psychoticFeature: '精神病性特征',
+            periodLabel: '阶段',
+            dosePlaceholder: '剂量（如 100mg）',
+            addPeriodBtn: '+ 添加新阶段',
+            newMedName: '新药物',
+            newEventDesc: '新事件',
+            downloadName: 'patient',
+        },
+        ja: {
+            langLabel: '日本語',
+            months: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+            ageSuffix: '歳',
+            saveBtn: '保存',
+            dataManagement: 'データ管理',
+            tabEpisodes: 'エピソード',
+            tabMedications: '薬剤',
+            tabEvents: 'イベント',
+            tabProfile: 'プロフィール',
+            tutorialTitle: 'MoodChartへようこそ',
+            tutorialDesc: 'このアプリは、精神科医が患者の<b>双極性気分障害</b>の経過を追跡するための専門的な可視化ツールです。',
+            tutorialContinue: '次へ',
+            tutorialHowTo: '使い方',
+            tutorialStep1: '<b>エピソード：</b>躁病期または抑うつ期を追加し、チャートに表示します。',
+            tutorialStep2: '<b>薬剤：</b>薬剤と用量変更を期間として記録します。',
+            tutorialStep3: '<b>イベント：</b>重要な人生の出来事をストレッサーとしてチャートに追加します。',
+            tutorialStart: 'わかりました、始めましょう！',
+            profileTitle: '患者情報',
+            labelName: '氏名',
+            labelAge: '年齢',
+            labelGender: '性別',
+            profileNote: '<b>注意：</b>このセクションの情報はチャート出力のヘッダーとして表示されます。追跡を容易にするために患者の氏名を入力してください。',
+            addBtn: '+ 追加',
+            emptyEpisodes: 'エピソードはまだありません。上のボタンを使って躁病期または抑うつ期を追加してください。',
+            emptyMedications: '薬剤記録が見つかりません。治療過程の薬剤と用量を追加してください。',
+            emptyEvents: 'ストレッサーまたはイベントが追加されていません。重要な生活上の出来事を追加して影響を観察してください。',
+            episodeManic: '躁病',
+            episodeHypomanic: '軽躁病',
+            episodeMixed: '混合',
+            episodeMinorDep: '軽度うつ病',
+            episodeDepressive: 'うつ病',
+            psychoticFeature: '精神病性の特徴',
+            periodLabel: '期間',
+            dosePlaceholder: '用量（例：100mg）',
+            addPeriodBtn: '+ 新しい期間を追加',
+            newMedName: '新しい薬剤',
+            newEventDesc: '新しいイベント',
+            downloadName: 'patient',
+        },
+        pt: {
+            langLabel: 'PT',
+            months: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+            ageSuffix: 'anos',
+            saveBtn: 'SALVAR',
+            dataManagement: 'Gestão de dados',
+            tabEpisodes: 'Episódios',
+            tabMedications: 'Medicamentos',
+            tabEvents: 'Eventos',
+            tabProfile: 'Perfil',
+            tutorialTitle: 'Bem-vindo ao MoodChart',
+            tutorialDesc: 'Esta aplicação é uma ferramenta de visualização profissional projetada para psiquiatras acompanharem o curso do <b>Transtorno Bipolar</b> de seus pacientes.',
+            tutorialContinue: 'Continuar',
+            tutorialHowTo: 'Como usar?',
+            tutorialStep1: '<b>Episódios:</b> Adicione períodos maníacos ou depressivos e plote-os no gráfico.',
+            tutorialStep2: '<b>Medicamentos:</b> Registre medicamentos e alterações de dose como períodos.',
+            tutorialStep3: '<b>Eventos:</b> Adicione eventos de vida importantes como fatores de estresse ao gráfico.',
+            tutorialStart: 'Entendido, vamos começar!',
+            profileTitle: 'Informações do Paciente',
+            labelName: 'Nome Completo',
+            labelAge: 'Idade',
+            labelGender: 'Gênero',
+            profileNote: '<b>Nota:</b> As informações desta seção aparecem como cabeçalho na saída do gráfico. Por favor, preencha o nome completo do paciente.',
+            addBtn: '+ ADICIONAR',
+            emptyEpisodes: 'Nenhum episódio adicionado. Use o botão acima para adicionar períodos maníacos ou depressivos.',
+            emptyMedications: 'Nenhum registro de medicamento encontrado. Adicione medicamentos e doses do processo de tratamento.',
+            emptyEvents: 'Nenhum fator de estresse ou evento adicionado. Adicione eventos de vida importantes para observar seu impacto.',
+            episodeManic: 'Maníaco',
+            episodeHypomanic: 'Hipomaníaco',
+            episodeMixed: 'Misto',
+            episodeMinorDep: 'Depressão Leve',
+            episodeDepressive: 'Depressivo',
+            psychoticFeature: 'Característica Psicótica',
+            periodLabel: 'Período',
+            dosePlaceholder: 'Dose (ex: 100mg)',
+            addPeriodBtn: '+ Adicionar novo período',
+            newMedName: 'Novo Medicamento',
+            newEventDesc: 'Novo Evento',
+            downloadName: 'paciente',
+        },
+        ar: {
+            langLabel: 'AR',
+            months: ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+            ageSuffix: 'سنة',
+            saveBtn: 'حفظ',
+            dataManagement: 'إدارة البيانات',
+            tabEpisodes: 'النوبات',
+            tabMedications: 'الأدوية',
+            tabEvents: 'الأحداث',
+            tabProfile: 'الملف',
+            tutorialTitle: 'مرحباً بك في MoodChart',
+            tutorialDesc: 'هذا التطبيق أداة تصوير مهنية مصممة للأطباء النفسيين لمتابعة مسار <b>اضطراب المزاج ثنائي القطب</b> لدى مرضاهم.',
+            tutorialContinue: 'متابعة',
+            tutorialHowTo: 'كيفية الاستخدام؟',
+            tutorialStep1: '<b>النوبات:</b> أضف فترات الهوس أو الاكتئاب وارسمها على الرسم البياني.',
+            tutorialStep2: '<b>الأدوية:</b> سجّل الأدوية وتغييرات الجرعات كفترات زمنية.',
+            tutorialStep3: '<b>الأحداث:</b> أضف أحداث الحياة المهمة كعوامل ضغط إلى الرسم البياني.',
+            tutorialStart: 'فهمت، لنبدأ!',
+            profileTitle: 'معلومات المريض',
+            labelName: 'الاسم الكامل',
+            labelAge: 'العمر',
+            labelGender: 'الجنس',
+            profileNote: '<b>ملاحظة:</b> تظهر المعلومات في هذا القسم كعنوان في مخرجات الرسم البياني. يرجى إدخال الاسم الكامل للمريض.',
+            addBtn: '+ إضافة',
+            emptyEpisodes: 'لم تُضَف أي نوبات بعد. استخدم الزر أعلاه لإضافة فترات الهوس أو الاكتئاب.',
+            emptyMedications: 'لم يتم العثور على سجلات دوائية. أضف الأدوية والجرعات من عملية العلاج.',
+            emptyEvents: 'لم تُضَف أي عوامل ضغط أو أحداث. أضف أحداث الحياة المهمة لمراقبة تأثيرها.',
+            episodeManic: 'هوس',
+            episodeHypomanic: 'هوس خفيف',
+            episodeMixed: 'مختلط',
+            episodeMinorDep: 'اكتئاب خفيف',
+            episodeDepressive: 'اكتئاب',
+            psychoticFeature: 'سمة ذهانية',
+            periodLabel: 'فترة',
+            dosePlaceholder: 'الجرعة (مثال: 100mg)',
+            addPeriodBtn: '+ إضافة فترة جديدة',
+            newMedName: 'دواء جديد',
+            newEventDesc: 'حدث جديد',
+            downloadName: 'patient',
+        },
+        ko: {
+            langLabel: '한국어',
+            months: ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'],
+            ageSuffix: '세',
+            saveBtn: '저장',
+            dataManagement: '데이터 관리',
+            tabEpisodes: '삽화',
+            tabMedications: '약물',
+            tabEvents: '사건',
+            tabProfile: '프로필',
+            tutorialTitle: 'MoodChart에 오신 것을 환영합니다',
+            tutorialDesc: '이 앱은 정신과 의사들이 환자의 <b>양극성 기분장애</b> 경과를 추적하기 위해 설계된 전문 시각화 도구입니다.',
+            tutorialContinue: '계속',
+            tutorialHowTo: '사용 방법',
+            tutorialStep1: '<b>삽화:</b> 조증 또는 우울 삽화를 추가하고 차트에 표시합니다.',
+            tutorialStep2: '<b>약물:</b> 약물과 용량 변화를 기간으로 기록합니다.',
+            tutorialStep3: '<b>사건:</b> 중요한 생활 사건을 스트레스 요인으로 차트에 추가합니다.',
+            tutorialStart: '알겠습니다, 시작하겠습니다!',
+            profileTitle: '환자 정보',
+            labelName: '성명',
+            labelAge: '나이',
+            labelGender: '성별',
+            profileNote: '<b>참고:</b> 이 섹션의 정보는 차트 출력의 헤더로 표시됩니다. 추적을 용이하게 하기 위해 환자의 성명을 입력하세요.',
+            addBtn: '+ 추가',
+            emptyEpisodes: '아직 삽화가 추가되지 않았습니다. 위 버튼을 사용하여 조증 또는 우울 삽화를 추가하세요.',
+            emptyMedications: '약물 기록이 없습니다. 치료 과정의 약물과 용량을 추가하세요.',
+            emptyEvents: '스트레스 요인이나 사건이 추가되지 않았습니다. 중요한 생활 사건을 추가하여 영향을 관찰하세요.',
+            episodeManic: '조증',
+            episodeHypomanic: '경조증',
+            episodeMixed: '혼재성',
+            episodeMinorDep: '경도 우울',
+            episodeDepressive: '우울',
+            psychoticFeature: '정신병적 양상',
+            periodLabel: '기간',
+            dosePlaceholder: '용량 (예: 100mg)',
+            addPeriodBtn: '+ 새 기간 추가',
+            newMedName: '새 약물',
+            newEventDesc: '새 사건',
+            downloadName: 'patient',
+        },
+        it: {
+            langLabel: 'IT',
+            months: ['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'],
+            ageSuffix: 'anni',
+            saveBtn: 'SALVA',
+            dataManagement: 'Gestione dati',
+            tabEpisodes: 'Episodi',
+            tabMedications: 'Farmaci',
+            tabEvents: 'Eventi',
+            tabProfile: 'Profilo',
+            tutorialTitle: 'Benvenuto in MoodChart',
+            tutorialDesc: "Questa applicazione è uno strumento di visualizzazione professionale progettato per gli psichiatri per monitorare il decorso del <b>Disturbo Bipolare</b> dei loro pazienti.",
+            tutorialContinue: 'Continua',
+            tutorialHowTo: 'Come si usa?',
+            tutorialStep1: '<b>Episodi:</b> Aggiungi periodi maniacali o depressivi e tracciamoli sul grafico.',
+            tutorialStep2: '<b>Farmaci:</b> Registra i farmaci e le variazioni di dosaggio come periodi.',
+            tutorialStep3: '<b>Eventi:</b> Aggiungi eventi di vita importanti come fattori di stress al grafico.',
+            tutorialStart: 'Capito, iniziamo!',
+            profileTitle: 'Informazioni paziente',
+            labelName: 'Nome completo',
+            labelAge: 'Età',
+            labelGender: 'Sesso',
+            profileNote: "<b>Nota:</b> Le informazioni di questa sezione appaiono come intestazione nell'output del grafico. Compilare il nome completo del paziente per facilitare il monitoraggio.",
+            addBtn: '+ AGGIUNGI',
+            emptyEpisodes: 'Nessun episodio aggiunto. Usa il pulsante sopra per aggiungere periodi maniacali o depressivi.',
+            emptyMedications: 'Nessun farmaco registrato. Aggiungi i farmaci e le dosi del processo di trattamento.',
+            emptyEvents: 'Nessun fattore di stress o evento aggiunto. Aggiungi eventi di vita importanti per osservarne l\'impatto.',
+            episodeManic: 'Maniacale',
+            episodeHypomanic: 'Ipomaniacale',
+            episodeMixed: 'Misto',
+            episodeMinorDep: 'Depressione lieve',
+            episodeDepressive: 'Depressivo',
+            psychoticFeature: 'Caratteristica psicotica',
+            periodLabel: 'Periodo',
+            dosePlaceholder: 'Dose (es. 100mg)',
+            addPeriodBtn: '+ Aggiungi nuovo periodo',
+            newMedName: 'Nuovo farmaco',
+            newEventDesc: 'Nuovo evento',
+            downloadName: 'paziente',
+        },
+        ru: {
+            langLabel: 'RU',
+            months: ['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],
+            ageSuffix: 'лет',
+            saveBtn: 'СОХРАНИТЬ',
+            dataManagement: 'Управление данными',
+            tabEpisodes: 'Эпизоды',
+            tabMedications: 'Препараты',
+            tabEvents: 'События',
+            tabProfile: 'Профиль',
+            tutorialTitle: 'Добро пожаловать в MoodChart',
+            tutorialDesc: 'Это приложение — профессиональный инструмент визуализации, разработанный для психиатров для отслеживания течения <b>биполярного расстройства</b> у пациентов.',
+            tutorialContinue: 'Продолжить',
+            tutorialHowTo: 'Как пользоваться?',
+            tutorialStep1: '<b>Эпизоды:</b> Добавляйте маниакальные или депрессивные периоды и отображайте их на графике.',
+            tutorialStep2: '<b>Препараты:</b> Записывайте препараты и изменения доз в виде периодов.',
+            tutorialStep3: '<b>События:</b> Добавляйте важные жизненные события как стрессоры на график.',
+            tutorialStart: 'Понятно, начнём!',
+            profileTitle: 'Информация о пациенте',
+            labelName: 'Полное имя',
+            labelAge: 'Возраст',
+            labelGender: 'Пол',
+            profileNote: '<b>Примечание:</b> Информация из этого раздела отображается как заголовок в выводе графика. Введите полное имя пациента для удобства отслеживания.',
+            addBtn: '+ ДОБАВИТЬ',
+            emptyEpisodes: 'Эпизоды пока не добавлены. Используйте кнопку выше для добавления маниакальных или депрессивных периодов.',
+            emptyMedications: 'Записи о препаратах не найдены. Добавьте препараты и дозы из процесса лечения.',
+            emptyEvents: 'Стрессоры или события не добавлены. Добавьте важные жизненные события для наблюдения их влияния.',
+            episodeManic: 'Мания',
+            episodeHypomanic: 'Гипомания',
+            episodeMixed: 'Смешанный',
+            episodeMinorDep: 'Лёгкая депрессия',
+            episodeDepressive: 'Депрессия',
+            psychoticFeature: 'Психотический признак',
+            periodLabel: 'Период',
+            dosePlaceholder: 'Доза (напр. 100мг)',
+            addPeriodBtn: '+ Добавить новый период',
+            newMedName: 'Новый препарат',
+            newEventDesc: 'Новое событие',
+            downloadName: 'patient',
+        },
+    };
+
+    let lang = localStorage.getItem('moodchart_lang') || 'en';
+    const t = () => i18n[lang];
+
+    function toggleLangDropdown() {
+        const menu = document.getElementById('langDropdownMenu');
+        menu.classList.toggle('hidden');
+    }
+
+    function setLang(newLang) {
+        lang = newLang;
+        localStorage.setItem('moodchart_lang', lang);
+        document.getElementById('langDropdownMenu').classList.add('hidden');
+        applyLangUI();
+        render();
+    }
+
+    function applyLangUI() {
+        const L = t();
+        // Dropdown label
+        document.getElementById('langDropdownLabel').textContent = L.langLabel;
+        // Highlight active option
+        document.querySelectorAll('.lang-option').forEach(btn => {
+            const isActive = btn.dataset.lang === lang;
+            btn.classList.toggle('bg-blue-50', isActive);
+            btn.classList.toggle('text-blue-600', isActive);
+            btn.classList.toggle('font-black', isActive);
+        });
+        // Static elements
+        document.getElementById('saveBtnLabel').textContent = L.saveBtn;
+        document.documentElement.lang = lang;
+        // Tutorial (static HTML)
+        document.querySelector('#tutorialStep1 h2').textContent = L.tutorialTitle;
+        document.querySelector('#tutorialStep1 p').innerHTML = L.tutorialDesc;
+        document.querySelector('#tutorialStep1 button').textContent = L.tutorialContinue;
+        document.querySelector('#tutorialStep2 h3').textContent = L.tutorialHowTo;
+        const tutSteps = document.querySelectorAll('#tutorialStep2 li p');
+        tutSteps[0].innerHTML = L.tutorialStep1;
+        tutSteps[1].innerHTML = L.tutorialStep2;
+        tutSteps[2].innerHTML = L.tutorialStep3;
+        document.querySelector('#tutorialStep2 button').textContent = L.tutorialStart;
+        // Sidebar mobile header
+        document.querySelector('#sidebarSection .p-4 span').textContent = L.dataManagement;
+        // Tabs
+        document.getElementById('tab-episodes').textContent = L.tabEpisodes;
+        document.getElementById('tab-medications').textContent = L.tabMedications;
+        document.getElementById('tab-events').textContent = L.tabEvents;
+        document.getElementById('tab-profile').textContent = L.tabProfile;
+    }
+
+    // --- STATE ---
+    let state = {
+        activeTab: 'episodes',
+        startYear: 2026,
+        endYear: 2026,
+        patient: { name: '', age: '', gender: '' },
+        episodes: [],
+        medications: [],
+        events: []
+    };
+
+    const colors = {
+        manic: '#EF4444', hypomanic: '#F97316', mixed: '#8B5CF6', 
+        minor_depressive: '#60A5FA', depressive: '#1E40AF'
+    };
+
+    window.onload = () => {
+        document.getElementById('startYear').value = state.startYear;
+        document.getElementById('endYear').value = state.endYear;
+        
+        const sidebar = document.getElementById('sidebarSection');
+        const menuBtn = document.getElementById('mobileMenuBtn');
+        const closeBtn = document.getElementById('closeSidebarBtn');
+
+        menuBtn.addEventListener('click', () => {
+            sidebar.classList.remove('hidden-mobile');
+            sidebar.classList.add('visible-mobile');
+        });
+
+        closeBtn.addEventListener('click', () => {
+            sidebar.classList.remove('visible-mobile');
+            sidebar.classList.add('hidden-mobile');
+        });
+
+        document.getElementById('updateTimelineBtn').addEventListener('click', () => {
+            state.startYear = parseInt(document.getElementById('startYear').value);
+            state.endYear = parseInt(document.getElementById('endYear').value);
+            render();
+        });
+        
+        document.getElementById('downloadBtn').addEventListener('click', async function() {
+            const btn = this; btn.disabled = true;
+            const target = document.getElementById('chartsContainer');
+            const canvas = await html2canvas(target, { scale: 2, backgroundColor: "#e5e7eb", useCORS: true });
+            const link = document.createElement('a');
+            link.download = `moodchart_${state.patient.name || t().downloadName}.jpg`;
+            link.href = canvas.toDataURL("image/jpeg", 0.9);
+            link.click();
+            btn.disabled = false;
+        });
+
+        // Close lang dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('langDropdownWrapper').contains(e.target)) {
+                document.getElementById('langDropdownMenu').classList.add('hidden');
+            }
+        });
+
+        // Tutorial Check
+        if (!localStorage.getItem('moodchart_tutorial_seen')) {
+            showTutorial();
+        }
+
+        applyLangUI();
+        render();
+    };
+
+    // --- TUTORIAL LOGIC ---
+    function showTutorial() {
+        const overlay = document.getElementById('tutorialOverlay');
+        const content = document.getElementById('tutorialContent');
+        overlay.style.display = 'flex';
+        setTimeout(() => {
+            content.classList.remove('scale-95', 'opacity-0');
+            content.classList.add('scale-100', 'opacity-100');
+        }, 10);
+    }
+
+    function nextStep(step) {
+        document.getElementById('tutorialStep1').classList.add('hidden');
+        document.getElementById(`tutorialStep${step}`).classList.remove('hidden');
+    }
+
+    function closeTutorial() {
+        const content = document.getElementById('tutorialContent');
+        content.classList.add('scale-95', 'opacity-0');
+        setTimeout(() => {
+            document.getElementById('tutorialOverlay').style.display = 'none';
+            localStorage.setItem('moodchart_tutorial_seen', 'true');
+        }, 300);
+    }
+
+    function render() { updateUI(); drawCharts(); }
+    function switchTab(tab) { state.activeTab = tab; updateUI(); }
+    function updatePatient(field, val) { state.patient[field] = val; drawCharts(); }
+    
+    function addItem() {
+        const L = t();
+        const defaultDate = `${state.startYear}-01-01`;
+        if(state.activeTab === 'episodes') {
+            state.episodes.push({ id: Date.now().toString(), type: 'manic', start: defaultDate, end: defaultDate, psychotic: false });
+        } else if(state.activeTab === 'medications') {
+            state.medications.push({ 
+                id: Date.now().toString(), 
+                name: L.newMedName, 
+                color: '#3B82F6', 
+                periods: [{ id: Date.now()+1, start: defaultDate, end: defaultDate, dose: '0mg' }] 
+            });
+        } else if(state.activeTab === 'events') {
+            state.events.push({ id: Date.now().toString(), date: defaultDate, description: L.newEventDesc });
+        }
+        render();
+    }
+
+    function addMedPeriod(medId) {
+        const med = state.medications.find(m => m.id === medId);
+        if(med) {
+            med.periods.push({ id: Date.now(), start: `${state.startYear}-01-01`, end: `${state.startYear}-01-01`, dose: '0mg' });
+            render();
+        }
+    }
+
+    function deleteItem(collection, id) { state[collection] = state[collection].filter(i => i.id !== id); render(); }
+    function deleteMedPeriod(medId, periodId) {
+        const med = state.medications.find(m => m.id === medId);
+        if(med) {
+            med.periods = med.periods.filter(p => p.id !== periodId);
+            if(med.periods.length === 0) deleteItem('medications', medId);
+            else render();
+        }
+    }
+
+    function updateUI() {
+        const L = t();
+        ['profile', 'episodes', 'medications', 'events'].forEach(t_key => {
+            const btn = document.getElementById('tab-' + t_key);
+            if(btn) btn.className = (t_key === state.activeTab) ? "flex-1 py-3 px-2 text-[10px] font-bold border-b-4 border-blue-600 text-blue-600 bg-blue-50 transition-all uppercase" : "flex-1 py-3 px-2 text-[10px] font-bold border-b-4 border-transparent text-gray-500 hover:bg-gray-50 transition-all uppercase";
+        });
+        const container = document.getElementById('listContainer');
+        
+        if (state.activeTab === 'profile') {
+            container.innerHTML = `
+                <h2 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4">${L.profileTitle}</h2>
+                <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm space-y-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">${L.labelName}</label>
+                        <input type="text" value="${state.patient.name}" oninput="updatePatient('name', this.value)" class="w-full border rounded p-2 text-xs outline-none focus:border-blue-500"/>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">${L.labelAge}</label>
+                        <input type="number" value="${state.patient.age}" oninput="updatePatient('age', this.value)" class="w-full border rounded p-2 text-xs outline-none focus:border-blue-500"/>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">${L.labelGender}</label>
+                        <input type="text" value="${state.patient.gender}" oninput="updatePatient('gender', this.value)" class="w-full border rounded p-2 text-xs outline-none focus:border-blue-500"/>
+                    </div>
+                </div>
+                <div class="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-lg">
+                    <p class="text-[11px] text-blue-800 leading-relaxed font-medium">${L.profileNote}</p>
+                </div>`;
+            return;
+        }
+
+        const tabLabel = state.activeTab==='episodes' ? L.tabEpisodes : state.activeTab==='medications' ? L.tabMedications : L.tabEvents;
+        container.innerHTML = `<div class="flex justify-between items-center mb-4"><h2 class="text-xs font-black text-gray-400 uppercase tracking-widest">${tabLabel}</h2><button onclick="addItem()" class="bg-blue-600 text-white px-3 py-1.5 rounded-md text-xs font-bold shadow-sm hover:bg-blue-700 transition">${L.addBtn}</button></div>`;
+        
+        if (state[state.activeTab].length === 0) {
+            let msg = "";
+            if(state.activeTab === 'episodes') msg = L.emptyEpisodes;
+            if(state.activeTab === 'medications') msg = L.emptyMedications;
+            if(state.activeTab === 'events') msg = L.emptyEvents;
+
+            container.innerHTML += `
+                <div class="flex flex-col items-center justify-center py-12 px-4 text-center border-2 border-dashed border-gray-200 rounded-xl bg-white/50">
+                    <div class="text-gray-300 mb-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </div>
+                    <p class="text-[11px] font-medium text-gray-400 leading-relaxed">${msg}</p>
+                </div>
+            `;
+            return;
+        }
+
+        state[state.activeTab].forEach((item, index) => {
+            const card = document.createElement('div'); card.className = "bg-white p-3 rounded-lg border border-gray-200 shadow-sm mb-3 text-xs";
+            
+            if (state.activeTab === 'episodes') {
+                card.innerHTML = `<div class="flex justify-between mb-2"><select onchange="state.episodes[${index}].type=this.value; drawCharts();" class="border rounded px-1 py-1 w-full mr-2 font-bold"><option value="manic" ${item.type==='manic'?'selected':''}>${L.episodeManic}</option><option value="hypomanic" ${item.type==='hypomanic'?'selected':''}>${L.episodeHypomanic}</option><option value="mixed" ${item.type==='mixed'?'selected':''}>${L.episodeMixed}</option><option value="minor_depressive" ${item.type==='minor_depressive'?'selected':''}>${L.episodeMinorDep}</option><option value="depressive" ${item.type==='depressive'?'selected':''}>${L.episodeDepressive}</option></select><button onclick="deleteItem('episodes', '${item.id}')" class="text-gray-300 hover:text-red-500">✕</button></div><div class="grid grid-cols-2 gap-2"><input type="date" value="${item.start}" onchange="state.episodes[${index}].start=this.value; drawCharts();" class="border rounded p-1 w-full"/><input type="date" value="${item.end}" onchange="state.episodes[${index}].end=this.value; drawCharts();" class="border rounded p-1 w-full"/></div><div class="mt-2 flex items-center gap-2"><input type="checkbox" ${item.psychotic?'checked':''} onchange="state.episodes[${index}].psychotic=this.checked; drawCharts();" id="psy-${item.id}"/><label for="psy-${item.id}" class="text-[10px] font-bold text-gray-500 uppercase">${L.psychoticFeature}</label></div>`;
+            } else if (state.activeTab === 'medications') {
+                let periodsHtml = item.periods.map((p, pIdx) => `
+                    <div class="bg-gray-50 p-2 rounded mt-2 border border-gray-100">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase">${L.periodLabel} ${pIdx+1}</span>
+                            <button onclick="deleteMedPeriod('${item.id}', ${p.id})" class="text-red-300 hover:text-red-500">✕</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1 mb-1">
+                            <input type="date" value="${p.start}" onchange="state.medications[${index}].periods[${pIdx}].start=this.value; drawCharts();" class="border rounded p-0.5 text-[10px] w-full"/>
+                            <input type="date" value="${p.end}" onchange="state.medications[${index}].periods[${pIdx}].end=this.value; drawCharts();" class="border rounded p-0.5 text-[10px] w-full"/>
+                        </div>
+                        <input type="text" placeholder="${L.dosePlaceholder}" value="${p.dose}" onchange="state.medications[${index}].periods[${pIdx}].dose=this.value; drawCharts();" class="border rounded p-1 w-full text-[10px]"/>
+                    </div>
+                `).join('');
+
+                card.innerHTML = `
+                    <div class="flex justify-between mb-2 items-center">
+                        <input type="text" value="${item.name}" onchange="state.medications[${index}].name=this.value; drawCharts();" class="font-bold border-b border-gray-200 outline-none flex-1 mr-2"/>
+                        <input type="color" value="${item.color}" onchange="state.medications[${index}].color=this.value; drawCharts();" class="w-6 h-6 rounded cursor-pointer border-none bg-transparent"/>
+                        <button onclick="deleteItem('medications', '${item.id}')" class="ml-2 text-gray-300 hover:text-red-500">✕</button>
+                    </div>
+                    ${periodsHtml}
+                    <button onclick="addMedPeriod('${item.id}')" class="w-full mt-2 text-[9px] font-black text-blue-600 hover:bg-blue-50 py-1 rounded border border-dashed border-blue-200 uppercase">${L.addPeriodBtn}</button>
+                `;
+            } else {
+                card.innerHTML = `<div class="flex justify-between mb-2"><input type="text" value="${item.description}" onchange="state.events[${index}].description=this.value; drawCharts();" class="border rounded p-1 flex-1 mr-2 font-bold"/><button onclick="deleteItem('events', '${item.id}')" class="text-gray-300 hover:text-red-500">✕</button></div><input type="date" value="${item.date}" onchange="state.events[${index}].date=this.value; drawCharts();" class="border rounded p-1 w-full"/>`;
+            }
+            container.appendChild(card);
+        });
+    }
+
+    function drawCharts() {
+        const container = document.getElementById('chartsContainer');
+        container.innerHTML = '';
+        for (let year = state.startYear; year <= state.endYear; year++) {
+            const scrollWrapper = document.createElement('div');
+            scrollWrapper.className = "overflow-x-auto no-scrollbar md:overflow-visible";
+            
+            const rowDiv = document.createElement('div'); 
+            rowDiv.className = "chart-row";
+            const info = [state.patient.name, state.patient.age ? `${state.patient.age} ${t().ageSuffix}` : '', state.patient.gender].filter(Boolean).join(' | ');
+            rowDiv.innerHTML = `<div class="flex justify-between mb-2 sticky left-0"><span class="text-sm font-black text-blue-900">${year}</span><span class="text-[10px] text-gray-400 font-bold uppercase">${info}</span></div><canvas style="width:100%"></canvas>`;
+            const canvas = rowDiv.querySelector('canvas');
+            
+            scrollWrapper.appendChild(rowDiv);
+            container.appendChild(scrollWrapper);
+            drawSingleCanvas(canvas, new Date(year, 0, 1), new Date(year, 11, 31));
+        }
+    }
+
+    function drawSingleCanvas(canvas, rowStart, rowEnd) {
+        const ctx = canvas.getContext('2d');
+        const margin = { top: 60, bottom: 20, left: 40, right: 40 };
+        const moodH = 200; const midY = margin.top + moodH / 2;
+        const medLineH = 45;
+        const totalDays = 365.25;
+        
+        canvas.width = 1600;
+        canvas.height = margin.top + moodH + (state.medications.length * medLineH) + 120;
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const getX = (dateStr) => {
+            const d = new Date(dateStr);
+            const startOfYear = new Date(rowStart.getFullYear(), 0, 1);
+            const diff = (d - startOfYear) / (1000 * 60 * 60 * 24);
+            return margin.left + (diff / totalDays) * (canvas.width - margin.left - margin.right);
+        };
+
+        ctx.strokeStyle = "#f3f4f6"; ctx.lineWidth = 2;
+        for(let m = 0; m < 12; m++) {
+            const x = getX(new Date(rowStart.getFullYear(), m, 1).toISOString().slice(0,10));
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            ctx.fillStyle = '#9ca3af'; ctx.font = 'bold 12px Inter';
+            ctx.fillText(t().months[m], x + 5, 15);
+        }
+
+        ctx.strokeStyle = "#374151"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(margin.left, midY); ctx.lineTo(canvas.width - margin.right, midY); ctx.stroke();
+
+        state.episodes.forEach(ep => {
+            const s = new Date(ep.start); const e = new Date(ep.end);
+            if (s.getFullYear() === rowStart.getFullYear() || e.getFullYear() === rowStart.getFullYear()) {
+                const x1 = getX(ep.start); const x2 = getX(ep.end);
+                const w = Math.max(x2 - x1, 10);
+                const cx = x1 + w/2; const r = w/2;
+                ctx.strokeStyle = colors[ep.type]; ctx.lineWidth = 6; ctx.beginPath();
+                if(ep.type === 'manic') ctx.arc(cx, midY, r, Math.PI, 0);
+                else if(ep.type === 'depressive') ctx.arc(cx, midY, r, 0, Math.PI);
+                else if(ep.type === 'hypomanic') { ctx.moveTo(x1, midY); ctx.lineTo(cx, midY - r); ctx.lineTo(x2, midY); }
+                else if(ep.type === 'minor_depressive') { ctx.moveTo(x1, midY); ctx.lineTo(cx, midY + r); ctx.lineTo(x2, midY); }
+                else if(ep.type === 'mixed') ctx.arc(cx, midY, r, 0, Math.PI * 2);
+                ctx.stroke();
+
+                if(ep.psychotic) {
+                    ctx.strokeStyle = '#000000'; ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    const zigSize = 6;
+                    ctx.moveTo(x1, midY);
+                    for (let x = x1; x < x2; x += zigSize) {
+                        ctx.lineTo(x + zigSize / 2, midY - 4);
+                        ctx.lineTo(x + zigSize, midY + 4);
+                    }
+                    ctx.stroke();
+                }
+            }
+        });
+
+        const medStartY = margin.top + moodH + 60;
+        state.medications.forEach((med, mIdx) => {
+            const y = medStartY + (mIdx * medLineH);
+            med.periods.forEach(p => {
+                const pS = new Date(p.start); const pE = new Date(p.end);
+                const year = rowStart.getFullYear();
+                if ((pS.getFullYear() <= year && pE.getFullYear() >= year)) {
+                    const drawStart = pS.getFullYear() < year ? `${year}-01-01` : p.start;
+                    const drawEnd = pE.getFullYear() > year ? `${year}-12-31` : p.end;
+                    const x1 = getX(drawStart);
+                    const x2 = getX(drawEnd);
+                    const width = Math.max(x2 - x1, 3);
+                    ctx.fillStyle = med.color;
+                    ctx.fillRect(x1, y, width, 14);
+                    ctx.fillStyle = '#111827';
+                    ctx.font = 'bold 11px Inter';
+                    const labelText = `${med.name.toUpperCase()} (${p.dose})`;
+                    ctx.fillText(labelText, x1, y - 6);
+                }
+            });
+        });
+
+        state.events.forEach(ev => {
+            const ed = new Date(ev.date);
+            if(ed.getFullYear() === rowStart.getFullYear()) {
+                const x = getX(ev.date);
+                const arrowBottom = midY - 15;
+                const arrowTop = arrowBottom - 25;
+                ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(x, arrowTop); ctx.lineTo(x, arrowBottom); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x - 5, arrowBottom - 7); ctx.lineTo(x, arrowBottom); ctx.lineTo(x + 5, arrowBottom - 7); ctx.stroke();
+                ctx.fillStyle = '#1f2937'; 
+                ctx.font = 'bold italic 12px Inter';
+                ctx.save(); 
+                ctx.translate(x + 6, arrowTop + 5); 
+                ctx.rotate(-Math.PI / 4);
+                ctx.fillText(ev.description, 0, 0); 
+                ctx.restore();
+            }
+        });
+    }
+</script>
+</body>
+</html>
